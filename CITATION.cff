@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: "Please cite the IEEE Transactions on Image Processing article if you use DSM in your research."
+title: "DSM — Dynamic Semantic Matching"
+type: software
+repository-code: "https://github.com/YazhouZhu19/DSM"
+authors:
+  - family-names: Zhu
+    given-names: Yazhou
+    orcid: "https://orcid.org/0000-0002-7537-5945"
+preferred-citation:
+  type: article
+  title: "Cross-Domain Few-Shot Medical Image Segmentation via Dynamic Semantic Matching"
+  authors:
+    - family-names: Zhu
+      given-names: Yazhou
+      orcid: "https://orcid.org/0000-0002-7537-5945"
+    - family-names: Wang
+      given-names: Shidong
+    - family-names: Zhou
+      given-names: Tao
+    - family-names: Li
+      given-names: Zechao
+    - family-names: Zhang
+      given-names: Haofeng
+    - family-names: Shao
+      given-names: Ling
+  journal: "IEEE Transactions on Image Processing"
+  year: 2025
+  volume: 34
+  start: 6669
+  end: 6682
+  doi: "10.1109/TIP.2025.3618396"
+  url: "https://doi.org/10.1109/TIP.2025.3618396"

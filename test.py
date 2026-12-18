@@ -32,9 +32,10 @@ def main(_run, _config, _log):
         _log.handlers.append(file_handler)
         _log.info(f'Run "{_config["exp_str"]}" with ID "{_run.observers[0].dir[-1]}"')
 
-    # Deterministic setting for reproduciablity.
+    # Seed episode sampling and model initialization.
     if _config['seed'] is not None:
         random.seed(_config['seed'])
+        np.random.seed(_config['seed'])
         torch.manual_seed(_config['seed'])
         torch.cuda.manual_seed_all(_config['seed'])
         cudnn.deterministic = True
@@ -42,13 +43,18 @@ def main(_run, _config, _log):
     # Enable cuDNN benchmark mode to select the fastest convolution algorithm.
     cudnn.enabled = True
     cudnn.benchmark = True
-    torch.cuda.set_device(device=_config['gpu_id'])
+    device = torch.device("cuda", _config["gpu_id"]) if torch.cuda.is_available() else torch.device("cpu")
+    if device.type == "cuda":
+        torch.cuda.set_device(device)
     torch.set_num_threads(1)
 
     _log.info(f'Create model...')
-    model = FewShotSeg()
-    model.cuda()
-    model.load_state_dict(torch.load(_config['reload_model_path'], map_location='cpu'))
+    if not _config['reload_model_path']:
+        raise ValueError("Pass a full DSM checkpoint via reload_model_path.")
+    model = FewShotSeg(pretrained_weights=None)
+    state = torch.load(_config['reload_model_path'], map_location='cpu', weights_only=True)
+    model.load_state_dict(state)
+    model.to(device)
 
     _log.info(f'Load data...')
     data_config = {
@@ -85,7 +91,7 @@ def main(_run, _config, _log):
         # Skip BG class.
         if label_name == 'BG':
             continue
-        elif (not np.intersect1d([label_val], _config['test_label'])):
+        elif label_val not in _config['test_label']:
             continue
 
         _log.info(f'Test Class: {label_name}')
@@ -100,9 +106,9 @@ def main(_run, _config, _log):
             model.eval()
 
             # Unpack support data.
-            support_image = [support_sample['image'][[i]].float().cuda() for i in
+            support_image = [support_sample['image'][[i]].float().to(device) for i in
                              range(support_sample['image'].shape[0])]  # n_shot x 3 x H x W, support_image is a list {3X(1, 3, 256, 256)}
-            support_fg_mask = [support_sample['label'][[i]].float().cuda() for i in
+            support_fg_mask = [support_sample['label'][[i]].float().to(device) for i in
                                range(support_sample['image'].shape[0])]  # n_shot x H x W
 
             # Loop through query volumes.
@@ -110,7 +116,7 @@ def main(_run, _config, _log):
             for i, sample in enumerate(test_loader):  # this "for" loops 4 times
 
                 # Unpack query data.
-                query_image = [sample['image'][i].float().cuda() for i in
+                query_image = [sample['image'][i].float().to(device) for i in
                                range(sample['image'].shape[0])]  # [C x 3 x H x W] query_image is list {(C x 3 x H x W)}
                 query_label = sample['label'].long()  # C x H x W
                 query_id = sample['id'][0].split('image_')[1][:-len('.nii.gz')]
@@ -125,9 +131,12 @@ def main(_run, _config, _log):
                     support_image_s = [support_image[sub_chunck]]  # 1 x 3 x H x W
                     support_fg_mask_s = [support_fg_mask[sub_chunck]]  # 1 x H x W
                     query_image_s = query_image[0][idx_[sub_chunck]:idx_[sub_chunck + 1]]  # C' x 3 x H x W
+                    if query_image_s.shape[0] == 0:
+                        continue
                     query_pred_s = []
                     for i in range(query_image_s.shape[0]):
-                        _pred_s, _, _, _, _ = model([support_image_s], [support_fg_mask_s], [query_image_s[[i]]], _, train=False)  # 1 x 2 x H x W
+                        _pred_s = model([support_image_s], [support_fg_mask_s], [query_image_s[[i]]],
+                                        None, train=False)[0]
                         query_pred_s.append(_pred_s)
                     query_pred_s = torch.cat(query_pred_s, dim=0)
                     query_pred_s = query_pred_s.argmax(dim=1).cpu()  # C x H x W
@@ -144,7 +153,7 @@ def main(_run, _config, _log):
                 # Save predictions.
                 file_name = os.path.join(f'{_run.observers[0].dir}/interm_preds',
                                          f'prediction_{query_id}_{label_name}.nii.gz')
-                itk_pred = sitk.GetImageFromArray(query_pred)
+                itk_pred = sitk.GetImageFromArray(query_pred.numpy())
                 sitk.WriteImage(itk_pred, file_name, True)
                 _log.info(f'{query_id} has been saved. ')
 

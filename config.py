@@ -35,7 +35,7 @@ def cfg():
     mode = 'train'
 
     ## dataset
-    dataset = 'MR'  # i.e. abdominal MRI - 'CHAOST2'; cardiac MRI - CMR
+    dataset = 'AMOS_CT'
     exclude_label = [1,2,3,4]  # None, for not excluding test labels; Setting 1: None, Setting 2: True
     # 1 for Liver, 2 for RK, 3 for LK, 4 for Spleen in 'CHAOST2'
     if dataset == 'Cardiac':

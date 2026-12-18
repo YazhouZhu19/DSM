@@ -35,9 +35,10 @@ def main(_run, _config, _log):
         _log.handlers.append(file_handler)
         _log.info(f'Run "{_config["exp_str"]}" with ID "{_run.observers[0].dir[-1]}"')
 
-    # Deterministic setting for reproduciablity.
+    # Seed episode sampling and model initialization.
     if _config['seed'] is not None:
         random.seed(_config['seed'])
+        np.random.seed(_config['seed'])
         torch.manual_seed(_config['seed'])
         torch.cuda.manual_seed_all(_config['seed'])
         cudnn.deterministic = True
@@ -45,12 +46,13 @@ def main(_run, _config, _log):
     # Enable cuDNN benchmark mode to select the fastest convolution algorithm.
     cudnn.enabled = True
     cudnn.benchmark = True
-    torch.cuda.set_device(device=_config['gpu_id'])
+    device = torch.device("cuda", _config["gpu_id"]) if torch.cuda.is_available() else torch.device("cpu")
+    if device.type == "cuda":
+        torch.cuda.set_device(device)
     torch.set_num_threads(1)
 
     _log.info(f'Create model...')
-    model = FewShotSeg()
-    model = model.cuda()
+    model = FewShotSeg().to(device)
     model.train()
 
     _log.info(f'Set optimizer...')
@@ -59,7 +61,7 @@ def main(_run, _config, _log):
                      range(_config['n_steps'] // _config['max_iters_per_load'] - 1)]
     scheduler = MultiStepLR(optimizer, milestones=lr_milestones, gamma=_config['lr_step_gamma'])
 
-    my_weight = torch.FloatTensor([0.1, 1.0]).cuda()
+    my_weight = torch.FloatTensor([0.1, 1.0]).to(device)
     criterion = nn.NLLLoss(ignore_index=255, weight=my_weight)
     # criterion_dice = DiceLoss()
 
@@ -99,13 +101,13 @@ def main(_run, _config, _log):
 
         for _, sample in enumerate(train_loader):
             # Prepare episode data.
-            support_images = [[shot.float().cuda() for shot in way]
+            support_images = [[shot.float().to(device) for shot in way]
                               for way in sample['support_images']]
-            support_fg_mask = [[shot.float().cuda() for shot in way]
+            support_fg_mask = [[shot.float().to(device) for shot in way]
                                for way in sample['support_fg_labels']]
 
-            query_images = [query_image.float().cuda() for query_image in sample['query_images']]
-            query_labels = torch.cat([query_label.long().cuda() for query_label in sample['query_labels']], dim=0)
+            query_images = [query_image.float().to(device) for query_image in sample['query_images']]
+            query_labels = torch.cat([query_label.long().to(device) for query_label in sample['query_labels']], dim=0)
 
             # Compute outputs and losses.
             query_pred, bce_loss, align_loss, mse_loss, qry_loss = model(support_images, support_fg_mask,
@@ -128,7 +130,7 @@ def main(_run, _config, _log):
             scheduler.step()
 
             # Log loss
-            query_loss = query_loss.detach().data.cpu().numpy()
+            query_loss = query_loss.item()
             # align_loss = align_loss.detach().data.cpu().numpy()
 
             _run.log_scalar('total_loss', loss.item())
