@@ -1,6 +1,3 @@
-<p align="center">
-  <img src="docs/figures/header.svg" width="100%" alt="DSM · Dynamic Semantic Matching · IEEE TIP 2025">
-</p>
 
 <h1 align="center">Cross-Domain Few-Shot Medical Image Segmentation<br> via Dynamic Semantic Matching</h1>
 
