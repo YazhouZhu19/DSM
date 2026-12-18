@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="130" height="32" viewBox="0 0 130 32">
+  <title>Author PDF</title>
+  <rect width="130" height="32" fill="#256266" rx="7"/>
+  <g fill="none" stroke="#e3f1ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M23 8v11m-4-4 4 4 4-4M16 20v4h14v-4"/></g>
+  <text x="40" y="21" font-family="Helvetica,Arial,sans-serif" font-size="14" font-weight="bold" fill="#fff">Author PDF</text>
+</svg>
