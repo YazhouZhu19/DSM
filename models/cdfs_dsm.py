@@ -20,7 +20,6 @@ class FewShotSeg(nn.Module):
         # Encoder
         self.encoder = Res101Encoder(replace_stride_with_dilation=[True, True, False],
                                      pretrained_weights=pretrained_weights)
-        self.device = torch.device('cuda')
         self.scaler = 20.0
         self.criterion = nn.NLLLoss()
         self.criterion_MSE = nn.MSELoss()
@@ -122,8 +121,8 @@ class FewShotSeg(nn.Module):
         supp_dilated_mask = np.reshape(supp_dilated_mask, (supp_bs, self.n_ways, self.n_shots,
                                                            np.shape(supp_dilated_mask)[0],
                                                            np.shape(supp_dilated_mask)[1]))
-        supp_periphery_mask = torch.tensor(supp_periphery_mask).cuda()
-        supp_dilated_mask = torch.tensor(supp_dilated_mask).cuda()
+        supp_periphery_mask = torch.as_tensor(supp_periphery_mask, device=supp_mask.device)
+        supp_dilated_mask = torch.as_tensor(supp_dilated_mask, device=supp_mask.device)
 
         # ============ Extract features ============
         imgs_concat = torch.cat([torch.cat(way, dim=0) for way in supp_imgs]
@@ -142,10 +141,10 @@ class FewShotSeg(nn.Module):
         self.thresh_pred_ = [self.t_ for _ in range(self.n_ways)]
 
         # ============ Compute losses and outputs ============
-        periphery_loss = torch.zeros(1).to(self.device)
-        align_loss = torch.zeros(1).to(self.device)
-        mse_loss = torch.zeros(1).to(self.device)
-        qry_loss = torch.zeros(1).to(self.device)
+        periphery_loss = img_fts.new_zeros(1)
+        align_loss = img_fts.new_zeros(1)
+        mse_loss = img_fts.new_zeros(1)
+        qry_loss = img_fts.new_zeros(1)
         outputs = []
 
         for epi in range(supp_bs):
@@ -490,7 +489,7 @@ class FewShotSeg(nn.Module):
         kc = ((A.min() + A.mean()) / 2).floor()
 
         if A is not None:
-            S = torch.zeros(A.size(), dtype=torch.float).cuda()
+            S = torch.zeros_like(A)
             S[A < kc] = -10000.0
 
         A = torch.softmax((A + S), dim=0)
@@ -510,7 +509,7 @@ class FewShotSeg(nn.Module):
         skip_ways = [i for i in range(n_ways) if binary_masks[i + 1].sum() == 0]
         pred_mask = torch.stack(binary_masks, dim=0).float()
 
-        loss = torch.zeros(1).to(self.device)
+        loss = pred.new_zeros(1)
         for way in range(n_ways):
             if way in skip_ways:
                 continue
@@ -543,7 +542,7 @@ class FewShotSeg(nn.Module):
         skip_ways = [i for i in range(n_ways) if binary_masks[i + 1].sum() == 0]
         pred_mask = torch.stack(binary_masks, dim=0).float()
 
-        loss_sim = torch.zeros(1).to(self.device)
+        loss_sim = pred.new_zeros(1)
         for way in range(n_ways):
             if way in skip_ways:
                 continue
